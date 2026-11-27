@@ -52,10 +52,30 @@ function readPostsList(): string {
   if (posts.length === 0 || posts.length > MAX_POSTS) {
     fail(`${POSTS_FILE} must name between 1 and ${MAX_POSTS} posts, found ${posts.length}`);
   }
+  let handle: string | null = null;
+  const seenUrls = new Set<string>();
+  const seenIds = new Set<string>();
   for (const entry of posts) {
-    if (typeof entry !== "string" || !/^https:\/\/(x\.com|twitter\.com)\/[^/]+\/status\/\d+$/.test(entry)) {
+    if (typeof entry !== "string") {
       fail(`${POSTS_FILE} holds an entry that is not a post address: ${String(entry)}`);
     }
+    const match = /^https:\/\/x\.com\/([^/]+)\/status\/(\d+)$/.exec(entry);
+    if (!match) {
+      fail(`${POSTS_FILE} holds an entry that is not an x.com post address (https://x.com/<handle>/status/<digits>): ${entry}`);
+    }
+    if (handle === null) {
+      handle = match[1];
+    } else if (match[1] !== handle) {
+      fail(`${POSTS_FILE} mixes posts from different accounts: ${match[1]} and ${handle}`);
+    }
+    if (seenUrls.has(entry)) {
+      fail(`${POSTS_FILE} names the same post twice: ${entry}`);
+    }
+    seenUrls.add(entry);
+    if (seenIds.has(match[2])) {
+      fail(`${POSTS_FILE} names the same post id twice: ${match[2]}`);
+    }
+    seenIds.add(match[2]);
   }
 
   return raw!;
